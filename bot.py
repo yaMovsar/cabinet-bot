@@ -15,6 +15,7 @@ from database import (
 from handlers import setup_routers
 from handlers.reminders import set_scheduler
 from middlewares import RoleMiddleware
+from web import start_web
 from utils import MONTHS_RU, days_left_in_month, apply_roles
 
 logging.basicConfig(level=logging.INFO)
@@ -382,10 +383,19 @@ async def main():
     scheduler.start()
     
     logging.info("Бот запущен с PostgreSQL!")
-    
+
+    # Сайт админ-панели — в том же процессе, на том же пуле соединений
+    web_runner = None
+    try:
+        web_runner = await start_web(bot)
+    except Exception as e:
+        logging.exception(f"Сайт админ-панели не запустился: {e}")
+
     try:
         await dp.start_polling(bot)
     finally:
+        if web_runner:
+            await web_runner.cleanup()
         await close_db()
 
 

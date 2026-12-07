@@ -1,5 +1,6 @@
 from aiogram import Router
 
+from .web_login import router as web_login_router
 from .common import router as common_router
 from .worker import router as worker_router
 from .admin import router as admin_router
@@ -17,6 +18,8 @@ from .brigade import router as brigade_router
 def setup_routers() -> Router:
     main_router = Router()
 
+    # раньше common: перехватывает /start web_… до общего /start
+    main_router.include_router(web_login_router)
     main_router.include_router(common_router)
     main_router.include_router(worker_router)
     main_router.include_router(admin_router)
