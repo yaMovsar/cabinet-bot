@@ -60,7 +60,12 @@ async def body(request) -> dict:
 
 
 def month_param(request):
-    value = request.query.get('month', '')
+    return parse_month(request.query.get('month', ''))
+
+
+def parse_month(value) -> tuple:
+    """«2026-12» → (2026, 12); пусто — текущий месяц"""
+    value = str(value or '')
     if not value:
         today = date.today()
         return today.year, today.month

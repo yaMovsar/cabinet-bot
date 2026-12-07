@@ -7,6 +7,7 @@ export async function render(ctx) {
   const data = await api('GET', `/api/dashboard?month=${ctx.month}`);
   const t = data.totals;
   ctx.setTitle('Главная', `${monthTitle(ctx.month)} · работали ${t.workers_active} из ${t.workers_total}`);
+  ctx.setActions(h('button', { class: 'btn btn-primary', type: 'button', onClick: () => ctx.navigate('payroll') }, 'Выдать зарплату'));
 
   const accruedParts = [`сдельно ${money(t.earned)}`];
   if (t.fixed_salary) accruedParts.push(`оклады ${money(t.fixed_salary)}`);

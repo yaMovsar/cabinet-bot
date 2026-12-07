@@ -6,12 +6,16 @@ import * as workers from './workers.js';
 import * as workerPage from './worker.js';
 import * as entries from './entries.js';
 import * as catalog from './catalog.js';
+import * as payroll from './payroll.js';
+import * as broadcast from './broadcast.js';
 
 const ICONS = {
   home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
   people: 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 3.65a3.5 3.5 0 0 1 0 6.7',
   list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01',
+  wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2M16 14.5h.01',
+  send: 'M21 3 10 14M21 3l-7 18-4-7-7-4z',
   logout: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4',
 };
 
@@ -23,8 +27,10 @@ export function icon(name) {
 const NAV = [
   { path: '', title: 'Главная', icon: 'home' },
   { path: 'workers', title: 'Работники', icon: 'people' },
+  { path: 'payroll', title: 'Зарплата', icon: 'wallet' },
   { path: 'entries', title: 'Журнал работ', icon: 'list' },
   { path: 'catalog', title: 'Прайс и категории', icon: 'tag' },
+  { path: 'broadcast', title: 'Рассылка', icon: 'send' },
 ];
 
 const currentMonth = () => {
@@ -52,6 +58,8 @@ function resolve({ parts }) {
   if (parts[0] === 'workers') return { page: workers, nav: 'workers' };
   if (parts[0] === 'entries') return { page: entries, nav: 'entries' };
   if (parts[0] === 'catalog') return { page: catalog, nav: 'catalog' };
+  if (parts[0] === 'payroll') return { page: payroll, nav: 'payroll' };
+  if (parts[0] === 'broadcast') return { page: broadcast, nav: 'broadcast' };
   return { page: dashboard, nav: '' };
 }
 
@@ -131,6 +139,7 @@ async function render({ keepScroll = false } = {}) {
     query: parseHash().query,
     me: state.me,
     navigate,
+    setMonth,
     refresh: () => render({ keepScroll: true }),
     setTitle: (title, subtitle) => {
       if (token !== renderToken) return;
@@ -140,7 +149,7 @@ async function render({ keepScroll = false } = {}) {
     },
     setActions: (...nodes) => {
       if (token !== renderToken) return;
-      clear(shell.actions).append(...nodes.flat());
+      clear(shell.actions).append(...nodes.flat().filter(Boolean));
     },
     isCurrent: () => token === renderToken,
   };

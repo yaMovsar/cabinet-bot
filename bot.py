@@ -58,9 +58,12 @@ async def send_backup(chat_id=None):
             
             tables = ['categories', 'workers', 'price_list', 'worker_categories', 
                       'work_log', 'advances', 'penalties', 'reminder_settings',
-                      'expenses', 'bot_settings']
+                      'expenses', 'bot_settings', 'salary_payments']
             
             for table in tables:
+                # salary_payments создаёт сайт — без него таблицы может не быть
+                if not await pg.fetchval("SELECT to_regclass($1) IS NOT NULL", table):
+                    continue
                 rows = await pg.fetch(f"SELECT * FROM {table}")
                 backup_data[table] = [dict(row) for row in rows]
         

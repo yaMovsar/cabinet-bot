@@ -16,6 +16,7 @@ from aiohttp import web
 from utils.roles import is_admin
 from web import auth
 from web.api import ApiError, routes, dumps
+from web import payroll
 
 STATIC_DIR = Path(__file__).parent / 'static'
 
@@ -83,11 +84,13 @@ async def healthz(request):
     return web.Response(text='ok')
 
 
-def create_app(bot_username: str) -> web.Application:
+def create_app(bot_username: str, bot=None) -> web.Application:
     app = web.Application(middlewares=[api_middleware], client_max_size=256 * 1024)
     app['bot_username'] = bot_username
+    app['bot'] = bot   # для уведомлений о зарплате и рассылки
     app.on_response_prepare.append(_security_headers)
     app.add_routes(routes)
+    app.add_routes(payroll.routes)
     app.router.add_get('/', index)
     app.router.add_get('/healthz', healthz)
     app.router.add_static('/static/', STATIC_DIR)
@@ -102,8 +105,9 @@ async def start_web(bot):
         return None
     host = os.getenv('WEB_HOST', '0.0.0.0')
     await auth.init_sessions_table()
+    await payroll.init_payroll_table()
     me = await bot.get_me()
-    runner = web.AppRunner(create_app(me.username), access_log=None)
+    runner = web.AppRunner(create_app(me.username, bot), access_log=None)
     await runner.setup()
     await web.TCPSite(runner, host, port).start()
     logging.info(f"Сайт админ-панели: http://{host}:{port}")

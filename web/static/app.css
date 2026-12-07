@@ -31,7 +31,7 @@
 body { margin: 0; min-height: 100vh; }
 a { color: inherit; text-decoration: none; }
 a:hover { color: var(--accent); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 h1, h2, h3 { margin: 0; font-weight: 650; letter-spacing: -.01em; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -372,3 +372,48 @@ select.input { padding-right: 28px; }
 .category .table th:nth-child(5) { width: 90px; }
 .category .table th:nth-child(6) { width: 52px; }
 .category .table td:first-child { overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- зарплата ---------- */
+.kpis-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.meter-lg { height: 7px; margin-top: 10px; }
+.notice { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 11px 16px; margin-bottom: 14px; border-radius: var(--radius); background: #fff3d6; color: #5c4300; }
+.notice-ok { background: var(--accent-soft); color: var(--accent); }
+.notice-warn { background: #fff3d6; color: #5c4300; }
+.payroll-table .col-expand { width: 34px; padding-right: 0; }
+.payroll-table .col-pay { width: 110px; text-align: right; }
+.payroll-table td:nth-child(2) { max-width: 360px; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 340px; }
+.expand { border: 0; background: none; color: var(--muted); cursor: pointer; width: 22px; font-size: 14px; }
+.row-done td { background: #fbfcfa; }
+.badge-done { background: var(--accent-soft); color: var(--accent); }
+.details-row > td { background: var(--surface-2); padding: 16px 20px 18px 54px !important; }
+.details { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+.details-title { font-size: 12.5px; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+.plain-list { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.row-total { border-top: 1px solid var(--border-strong) !important; }
+.pay-summary { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: var(--radius-sm); background: var(--accent-soft); }
+.pay-big { font-size: 26px; font-weight: 650; color: var(--accent); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.segmented-wide { display: flex; }
+.segmented-wide button { flex: 1; padding: 8px 11px; }
+.rows-scroll { max-height: 220px; overflow-y: auto; padding-right: 4px; }
+
+/* ---------- рассылка ---------- */
+.grid-broadcast { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
+.stack-sm { gap: 10px; }
+.check-list-tall { max-height: 430px; }
+.check-row-static { cursor: default; }
+.check-row .badge { margin-left: 2px; }
+.recipients-count { color: var(--muted); }
+.recipients-count b { color: var(--text); font-size: 16px; }
+.textarea { height: auto; padding: 10px 12px; resize: vertical; line-height: 1.5; min-height: 140px; }
+.chat { padding: 14px; border-radius: var(--radius-sm); background: #dfe7df; }
+.bubble { max-width: 90%; width: fit-content; padding: 8px 12px; border-radius: 12px 12px 12px 4px; background: #fff; box-shadow: var(--shadow); white-space: pre-wrap; word-break: break-word; }
+.bubble-empty { color: var(--faint); }
+.form .bubble { background: var(--surface-2); border: 1px solid var(--border); }
+
+@media (max-width: 1280px) { .kpis-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 1050px) {
+  .grid-broadcast { grid-template-columns: minmax(0, 1fr); }
+  .details { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .details-row > td { padding-left: 20px !important; }
+}
