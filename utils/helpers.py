@@ -28,8 +28,25 @@ def format_salary_block(stats: dict, work_days: int = None) -> str:
         text += f"💳 Авансы: -{advances:,} руб\n"
     if penalties > 0:
         text += f"⚠️ Штрафы: -{penalties:,} руб\n"
+    text += format_carry_lines(stats)
     text += f"─────────────────\n"
     text += f"✅ К выплате: {to_pay:,} руб"
+    return text
+
+
+def format_carry_lines(stats: dict) -> str:
+    """Строки про перенос остатка зарплаты между месяцами (пусто, если переноса нет)."""
+    text = ""
+    carry_in = int(round(stats.get('carry_in', 0) or 0))
+    carry_out = int(round(stats.get('carry_out', 0) or 0))
+    if carry_in > 0:
+        text += f"↪️ Остаток с прошлого месяца: +{carry_in:,} руб\n"
+    elif carry_in < 0:
+        text += f"↪️ Переплата в прошлом месяце: {carry_in:,} руб\n"
+    if carry_out > 0:
+        text += f"↪️ Перенесено на следующий месяц: -{carry_out:,} руб\n"
+    elif carry_out < 0:
+        text += f"↪️ Выдано вперёд (вычтется в следующем): +{-carry_out:,} руб\n"
     return text
 
 

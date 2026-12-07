@@ -41,6 +41,8 @@ export async function render(ctx) {
         (st.fixed_salary || st.bonus) ? money_item('Начислено', accrued, '=', 'sum') : null,
         money_item('Авансы', st.advances, '−'),
         money_item('Штрафы', st.penalties, '−'),
+        st.carry_in ? money_item(st.carry_in > 0 ? 'С прошлого месяца' : 'Переплата прошлого', Math.abs(st.carry_in), st.carry_in > 0 ? '+' : '−') : null,
+        st.carry_out ? money_item(st.carry_out > 0 ? 'Перенесено дальше' : 'Выдано вперёд', Math.abs(st.carry_out), st.carry_out > 0 ? '−' : '+') : null,
         money_item('К выплате', st.balance, '=', 'result'))),
     h('div', { class: 'grid grid-worker' },
       h('section', { class: 'card card-flush' },
@@ -53,7 +55,7 @@ export async function render(ctx) {
       h('div', { class: 'stack' },
         moneyList('Авансы', data.advances, 'Авансов в этом месяце нет.'),
         moneyList('Штрафы', data.penalties, 'Штрафов в этом месяце нет.'),
-        h('p', { class: 'muted small' }, 'Авансы и штрафы пока выдаются в боте, раздел «💰 Деньги».'))));
+        h('p', { class: 'muted small' }, 'Авансы и штрафы записываются в боте («💰 Деньги») или прямо при выдаче зарплаты на сайте.'))));
 }
 
 function money_item(label, value, sign = '', kind = '') {

@@ -58,7 +58,8 @@ async def send_backup(chat_id=None):
             
             tables = ['categories', 'workers', 'price_list', 'worker_categories', 
                       'work_log', 'advances', 'penalties', 'reminder_settings',
-                      'expenses', 'bot_settings', 'salary_payments']
+                      'expenses', 'bot_settings', 'salary_payments',
+                      'salary_carryover', 'payroll_cash']
             
             for table in tables:
                 # salary_payments создаёт сайт — без него таблицы может не быть

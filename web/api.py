@@ -426,6 +426,84 @@ async def category_update(request):
     return ok()
 
 
+@routes.get('/api/categories/{code}/month')
+async def category_month(request):
+    """Что происходило в категории за месяц: по работам и по работникам"""
+    code = request.match_info['code']
+    await _category_or_404(code)
+    year, month = month_param(request)
+    start, end = queries.month_range(year, month)
+    async with db.pool.acquire() as conn:
+        works = await conn.fetch("""
+            SELECT wl.work_code AS code, COUNT(*) AS entries, SUM(wl.quantity) AS qty, SUM(wl.total) AS total
+            FROM work_log wl JOIN price_list pl ON pl.code = wl.work_code
+            WHERE pl.category_code = $1 AND wl.parent_id IS NULL
+              AND wl.work_date >= $2 AND wl.work_date < $3
+            GROUP BY wl.work_code
+        """, code, start, end)
+        people = await conn.fetch("""
+            SELECT wl.worker_id AS id, w.name, COUNT(*) AS entries,
+                   COUNT(DISTINCT wl.work_date) AS days, SUM(wl.total) AS earned,
+                   MAX(wl.work_date) AS last_date
+            FROM work_log wl
+            JOIN price_list pl ON pl.code = wl.work_code
+            JOIN workers w ON w.telegram_id = wl.worker_id
+            WHERE pl.category_code = $1 AND wl.parent_id IS NULL
+              AND wl.work_date >= $2 AND wl.work_date < $3
+            GROUP BY wl.worker_id, w.name
+        """, code, start, end)
+        shares = await conn.fetchval("""
+            SELECT COALESCE(SUM(wl.total), 0)
+            FROM work_log wl JOIN price_list pl ON pl.code = wl.work_code
+            WHERE pl.category_code = $1 AND wl.parent_id IS NOT NULL
+              AND wl.work_date >= $2 AND wl.work_date < $3
+        """, code, start, end)
+        days = await conn.fetch("""
+            SELECT wl.work_date AS date, SUM(wl.total) AS total
+            FROM work_log wl JOIN price_list pl ON pl.code = wl.work_code
+            WHERE pl.category_code = $1 AND wl.parent_id IS NULL
+              AND wl.work_date >= $2 AND wl.work_date < $3
+            GROUP BY wl.work_date ORDER BY wl.work_date
+        """, code, start, end)
+    to_f = lambda rows, keys: [{**dict(r), **{k: float(r[k] or 0) for k in keys}} for r in rows]
+    people_list = sorted(to_f(people, ('earned',)), key=lambda r: -r['earned'])
+    return ok({
+        'month': f"{year:04d}-{month:02d}",
+        'works': to_f(works, ('qty', 'total')),
+        'workers': people_list,
+        'days': to_f(days, ('total',)),
+        'totals': {
+            'earned': sum(r['earned'] for r in people_list),
+            'entries': sum(r['entries'] for r in people_list),
+            'workers': len(people_list),
+            'manager_share': float(shares or 0),
+        },
+    })
+
+
+@routes.put('/api/categories/{code}/workers')
+async def category_workers(request):
+    """Кто работает в категории: полный список id"""
+    code = request.match_info['code']
+    await _category_or_404(code)
+    data = await body(request)
+    ids = data.get('worker_ids')
+    if not isinstance(ids, list):
+        raise ApiError('Работники: нужен список')
+    wanted = {int_param(i, 'Работник') for i in ids}
+    async with db.pool.acquire() as conn:
+        known = {r['telegram_id'] for r in await conn.fetch("SELECT telegram_id FROM workers")}
+        current = {r['worker_id'] for r in await conn.fetch(
+            "SELECT worker_id FROM worker_categories WHERE category_code = $1", code)}
+    if not wanted <= known:
+        raise ApiError('Работники: неизвестный работник')
+    for wid in wanted - current:
+        await db.assign_category_to_worker(wid, code)
+    for wid in current - wanted:
+        await db.remove_category_from_worker(wid, code)
+    return ok({'added': len(wanted - current), 'removed': len(current - wanted)})
+
+
 @routes.post('/api/works')
 async def work_create(request):
     data = await body(request)

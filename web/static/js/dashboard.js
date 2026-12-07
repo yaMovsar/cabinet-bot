@@ -1,5 +1,5 @@
 // Главная: деньги месяца, выработка по дням, кто работал сегодня, на кого обратить внимание.
-import { h, s, api, money, monthTitle, dateWithDay, dateShort, parseISODate, plural, empty, todayISO } from './core.js';
+import { h, s, api, money, monthTitle, dateWithDay, dateShort, parseISODate, plural, empty, todayISO, kpi, avatar, icon } from './core.js';
 
 export const title = 'Главная';
 
@@ -7,18 +7,18 @@ export async function render(ctx) {
   const data = await api('GET', `/api/dashboard?month=${ctx.month}`);
   const t = data.totals;
   ctx.setTitle('Главная', `${monthTitle(ctx.month)} · работали ${t.workers_active} из ${t.workers_total}`);
-  ctx.setActions(h('button', { class: 'btn btn-primary', type: 'button', onClick: () => ctx.navigate('payroll') }, 'Выдать зарплату'));
+  ctx.setActions(h('button', { class: 'btn btn-primary', type: 'button', onClick: () => ctx.navigate('payroll') }, icon('wallet'), 'Выдать зарплату'));
 
   const accruedParts = [`сдельно ${money(t.earned)}`];
   if (t.fixed_salary) accruedParts.push(`оклады ${money(t.fixed_salary)}`);
   if (t.bonus) accruedParts.push(`премии ${money(t.bonus)}`);
 
   const kpis = h('section', { class: 'kpis' },
-    kpi('К выплате', money(t.to_pay), `начислено − авансы ${money(t.advances)} − штрафы ${money(t.penalties)}`, 'accent'),
-    kpi('Начислено', money(t.accrued), accruedParts.join(' · ')),
-    kpi('Авансы выданы', money(t.advances), t.penalties ? `штрафы ${money(t.penalties)}` : 'штрафов нет'),
-    kpi('Расходы цеха', money(t.expenses), 'аренда, свет, материалы'),
-    kpi('Подготовить денег', money(t.cash_need), 'к выплате + расходы', 'strong'));
+    kpi('К выплате', money(t.to_pay), `начислено − авансы ${money(t.advances)} − штрафы ${money(t.penalties)}`, { kind: 'accent', icon: 'banknote' }),
+    kpi('Начислено', money(t.accrued), accruedParts.join(' · '), { icon: 'trend' }),
+    kpi('Авансы выданы', money(t.advances), t.penalties ? `штрафы ${money(t.penalties)}` : 'штрафов нет', { icon: 'minus' }),
+    kpi('Расходы цеха', money(t.expenses), 'аренда, свет, материалы', { icon: 'receipt' }),
+    kpi('Подготовить денег', money(t.cash_need), 'к выплате + расходы', { kind: 'strong', icon: 'safe' }));
 
   return h('div', { class: 'dashboard' },
     kpis,
@@ -29,13 +29,6 @@ export async function render(ctx) {
       card('Больше всех за месяц', topList(data.top, ctx)),
       card('Давно не записывали', inactiveList(data.inactive, ctx), 'больше 14 дней без записей'),
       card('Доля управляющих', sharesList(data.manager_shares), 'начислено с работы бригады')));
-}
-
-function kpi(label, value, note, kind = '') {
-  return h('div', { class: `kpi ${kind ? 'kpi-' + kind : ''}` },
-    h('div', { class: 'kpi-label' }, label),
-    h('div', { class: 'kpi-value' }, value),
-    h('div', { class: 'kpi-note' }, note));
 }
 
 function card(title, body, caption) {
@@ -119,13 +112,17 @@ function dayChart(days) {
     svg.append(bar, hit);
   });
 
-  return h('div', { class: 'chart-wrap' }, svg, tip);
+  const legend = h('div', { class: 'chart-legend' },
+    h('span', null, h('i', { class: 'dot dot-work' }), 'будни'),
+    h('span', null, h('i', { class: 'dot dot-weekend' }), 'выходные'),
+    days.some((d) => d.date === todayIso) ? h('span', null, h('i', { class: 'dot dot-today' }), 'сегодня') : null);
+  return h('div', { class: 'chart-wrap' }, svg, tip, legend);
 }
 
 function todayCard(today, ctx) {
   const list = today.worked.length
     ? h('ul', { class: 'rows' }, today.worked.map((w) => h('li', null,
-      h('a', { href: `#/workers/${w.id}` }, w.name),
+      h('a', { class: 'person', href: `#/workers/${w.id}` }, avatar(w.name, 'sm'), h('span', null, w.name)),
       h('span', { class: 'num' }, money(w.total)))))
     : empty('Сегодня ещё никто не записал работу.');
   const missing = today.missing.length
@@ -147,7 +144,7 @@ function topList(top, ctx) {
   const max = top[0].earned || 1;
   return h('ul', { class: 'rows rows-bars' }, top.map((w) => h('li', null,
     h('div', { class: 'row-main' },
-      h('a', { href: `#/workers/${w.id}` }, w.name),
+      h('a', { class: 'person', href: `#/workers/${w.id}` }, avatar(w.name, 'sm'), h('span', null, w.name)),
       h('span', { class: 'num' }, money(w.earned))),
     h('div', { class: 'meter' }, h('span', { style: { width: `${(w.earned / max) * 100}%` } })),
     h('div', { class: 'row-sub' }, `${w.work_days} ${plural(w.work_days, 'рабочий день', 'рабочих дня', 'рабочих дней')}`))));
@@ -156,12 +153,12 @@ function topList(top, ctx) {
 function inactiveList(items, ctx) {
   if (!items.length) return empty('Все записывают работу.');
   return h('ul', { class: 'rows' }, items.sort((a, b) => b.days - a.days).map((w) => h('li', null,
-    h('a', { href: `#/workers/${w.id}` }, w.name),
+    h('a', { class: 'person', href: `#/workers/${w.id}` }, avatar(w.name, 'sm'), h('span', null, w.name)),
     h('span', { class: 'muted' }, w.last_work_date ? `с ${dateShort(w.last_work_date)}` : 'ни одной записи'))));
 }
 
 function sharesList(items) {
   if (!items.length) return empty('В этом месяце долей нет.');
   return h('ul', { class: 'rows' }, items.map((m) => h('li', null,
-    h('span', null, m.name), h('span', { class: 'num' }, money(m.total)))));
+    h('span', { class: 'person' }, avatar(m.name, 'sm'), h('span', null, m.name)), h('span', { class: 'num' }, money(m.total)))));
 }

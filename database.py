@@ -217,6 +217,29 @@ async def init_db():
         await conn.execute("CREATE INDEX IF NOT EXISTS idx_worker_categories ON worker_categories(worker_id, category_code)")
         await conn.execute("CREATE INDEX IF NOT EXISTS idx_expenses_date ON expenses(expense_date)")
         await conn.execute("CREATE INDEX IF NOT EXISTS idx_worklog_parent ON work_log(parent_id)")
+        # Перенос «хвостика» зарплаты на следующий месяц (выдают круглую сумму).
+        # amount > 0 — недодали: в месяце from вычитается, в месяце to прибавляется к выплате.
+        # amount < 0 — переплатили: в месяце to вычтется.
+        await conn.execute("""
+            CREATE TABLE IF NOT EXISTS salary_carryover (
+                id SERIAL PRIMARY KEY,
+                worker_id BIGINT NOT NULL REFERENCES workers(telegram_id) ON DELETE CASCADE,
+                from_year INTEGER NOT NULL,
+                from_month INTEGER NOT NULL,
+                to_year INTEGER NOT NULL,
+                to_month INTEGER NOT NULL,
+                amount REAL NOT NULL,
+                batch TEXT,
+                created_by BIGINT,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        await conn.execute("CREATE INDEX IF NOT EXISTS idx_carry_from ON salary_carryover(worker_id, from_year, from_month)")
+        await conn.execute("CREATE INDEX IF NOT EXISTS idx_carry_to ON salary_carryover(worker_id, to_year, to_month)")
+        # Аванс/штраф/доплата, записанные сайтом при выдаче зарплаты, помечены выдачей —
+        # отмена выдачи убирает и их.
+        for table in ('advances', 'penalties', 'work_log'):
+            await conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS payroll_batch TEXT")
 
     await ensure_side_job_items()
 
@@ -1253,11 +1276,22 @@ async def get_worker_full_stats(worker_id: int, year: int = None, month: int = N
               AND EXTRACT(MONTH FROM penalty_date) = $3
         """, worker_id, year, month)
 
+        carry_row = await conn.fetchrow("""
+            SELECT
+                COALESCE(SUM(amount) FILTER (WHERE to_year = $2 AND to_month = $3), 0) AS carry_in,
+                COALESCE(SUM(amount) FILTER (WHERE from_year = $2 AND from_month = $3), 0) AS carry_out
+            FROM salary_carryover
+            WHERE worker_id = $1
+              AND ((to_year = $2 AND to_month = $3) OR (from_year = $2 AND from_month = $3))
+        """, worker_id, year, month)
+
     fixed_salary = await get_worker_fixed_salary(worker_id)
     bonus = await get_worker_bonus(worker_id, year, month)
     earned = float(earn_row['earned'])
     advances = float(adv_row[0])
     penalties = float(pen_row[0])
+    carry_in = float(carry_row['carry_in'])
+    carry_out = float(carry_row['carry_out'])
 
     return {
         'earned': earned,
@@ -1266,7 +1300,9 @@ async def get_worker_full_stats(worker_id: int, year: int = None, month: int = N
         'bonus': bonus,
         'advances': advances,
         'penalties': penalties,
-        'balance': earned + fixed_salary + bonus - advances - penalties
+        'carry_in': carry_in,     # перенесено с прошлого месяца (+ к выплате, − вычет)
+        'carry_out': carry_out,   # перенесено на следующий месяц
+        'balance': earned + fixed_salary + bonus - advances - penalties + carry_in - carry_out
     }
 
 

@@ -65,6 +65,14 @@ async def month_worker_stats(year: int, month: int, worker_id: int = None) -> li
             ),
             last_work AS (
                 SELECT worker_id, MAX(work_date) AS last_date FROM work_log GROUP BY worker_id
+            ),
+            carry AS (
+                SELECT worker_id,
+                       SUM(amount) FILTER (WHERE to_year = $4 AND to_month = $5) AS carry_in,
+                       SUM(amount) FILTER (WHERE from_year = $4 AND from_month = $5) AS carry_out
+                FROM salary_carryover
+                WHERE (to_year = $4 AND to_month = $5) OR (from_year = $4 AND from_month = $5)
+                GROUP BY worker_id
             )
             SELECT w.telegram_id AS id, w.name, w.is_ghost, COALESCE(w.role, 'worker') AS role,
                    w.registered_at,
@@ -75,6 +83,8 @@ async def month_worker_stats(year: int, month: int, worker_id: int = None) -> li
                    COALESCE(bonus.amount, 0) AS bonus,
                    COALESCE(adv.amount, 0) AS advances,
                    COALESCE(pen.amount, 0) AS penalties,
+                   COALESCE(carry.carry_in, 0) AS carry_in,
+                   COALESCE(carry.carry_out, 0) AS carry_out,
                    last_work.last_date AS last_work_date
             FROM workers w
             LEFT JOIN earn ON earn.worker_id = w.telegram_id
@@ -83,18 +93,20 @@ async def month_worker_stats(year: int, month: int, worker_id: int = None) -> li
             LEFT JOIN fixed ON fixed.worker_id = w.telegram_id
             LEFT JOIN bonus ON bonus.worker_id = w.telegram_id
             LEFT JOIN last_work ON last_work.worker_id = w.telegram_id
+            LEFT JOIN carry ON carry.worker_id = w.telegram_id
             WHERE ($3::BIGINT IS NULL OR w.telegram_id = $3)
             ORDER BY w.name
-        """, start, end, worker_id)
+        """, start, end, worker_id, year, month)
 
     result = []
     for r in rows:
         item = dict(r)
-        for key in ('earned', 'fixed_salary', 'bonus', 'advances', 'penalties'):
+        for key in ('earned', 'fixed_salary', 'bonus', 'advances', 'penalties', 'carry_in', 'carry_out'):
             item[key] = float(item[key])
         item['categories'] = list(item['categories'])
         item['balance'] = (item['earned'] + item['fixed_salary'] + item['bonus']
-                           - item['advances'] - item['penalties'])
+                           - item['advances'] - item['penalties']
+                           + item['carry_in'] - item['carry_out'])
         result.append(item)
     return result
 

@@ -20,7 +20,7 @@ from states import WorkEntry, ViewEntries, WorkerDeleteEntry, WorkerEditEntry
 from keyboards import make_date_picker, make_work_buttons
 from utils import (
     format_date, format_date_short, parse_user_date, send_long_message, MONTHS_RU,
-    format_salary_block, unit_of, format_qty, format_qty_unit,
+    format_salary_block, format_carry_lines, unit_of, format_qty, format_qty_unit,
     SIDE_JOB_TYPE, is_month_open, MONTH_CLOSED_TEXT,
 )
 from keyboards import get_main_keyboard
@@ -962,6 +962,7 @@ async def show_daily(message: types.Message, state: FSMContext):
         text += f"💳 Авансы: {int(stats['advances'])} руб\n"
     if stats['penalties'] > 0:
         text += f"⚠️ Штрафы: {int(stats['penalties'])} руб\n"
+    text += format_carry_lines(stats)
     text += f"📊 Остаток: {int(stats['balance'])} руб"
 
     await message.answer(text)

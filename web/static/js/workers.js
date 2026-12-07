@@ -1,5 +1,5 @@
 // Работники: кто сколько заработал за месяц и сколько ему выдать.
-import { h, api, money, monthTitle, dateShort, badge, empty, sortableTable, openModal, field, input, toast, ROLE_TITLES } from './core.js';
+import { h, api, money, monthTitle, dateShort, badge, empty, sortableTable, openModal, field, input, toast, ROLE_TITLES, avatar } from './core.js';
 
 export const title = 'Работники';
 
@@ -41,10 +41,11 @@ export async function render(ctx) {
       columns: [
         {
           key: 'name', title: 'Работник', sort: (w) => w.name.toLowerCase(),
-          render: (w) => h('div', { class: 'cell-name' },
-            h('a', { href: `#/workers/${w.id}` }, w.name),
-            w.role !== 'worker' ? badge(ROLE_TITLES[w.role], w.role) : null,
-            w.is_ghost ? badge('без Telegram', 'ghost') : null),
+          render: (w) => h('div', { class: 'person-cell' }, avatar(w.name),
+            h('div', { class: 'cell-name' },
+              h('a', { href: `#/workers/${w.id}` }, w.name),
+              w.role !== 'worker' ? badge(ROLE_TITLES[w.role], w.role) : null,
+              w.is_ghost ? badge('без Telegram', 'ghost') : null)),
         },
         {
           key: 'cats', title: 'Категории', class: 'col-cats',

@@ -208,7 +208,7 @@ export function openModal({ title, content, actions = [], wide = false }) {
   document.addEventListener('keydown', onKey);
   const first = form.querySelector('input, select, textarea');
   (first || form.querySelector('.modal-foot .btn') || form).focus();
-  return { close };
+  return { close, form };
 }
 
 export function confirmDialog({ title, message, confirmLabel = 'Удалить', kind = 'danger', onConfirm }) {
@@ -274,6 +274,54 @@ export function editableCell({ value, display, onSave, inputProps = {}, title = 
   return cell;
 }
 
+// ---------- иконки и аватары ----------
+
+const ICONS = {
+  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+  people: 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 3.65a3.5 3.5 0 0 1 0 6.7',
+  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
+  tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01',
+  wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2M16 14.5h.01',
+  send: 'M21 3 10 14M21 3l-7 18-4-7-7-4z',
+  logout: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4',
+  banknote: 'M3 6h18v12H3zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M6 12h.01M18 12h.01',
+  trend: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  minus: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M8 12h8',
+  receipt: 'M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
+  safe: 'M4 4h16v14H4zM8 21v-3M16 21v-3M12 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6M12 11h.01',
+  check: 'M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M8.5 12.5l2.5 2.5 4.5-5',
+  chevronLeft: 'M15 18l-6-6 6-6',
+  chevronRight: 'M9 18l6-6-6-6',
+  plus: 'M12 5v14M5 12h14',
+  download: 'M12 4v11M7 10l5 5 5-5M4 20h16',
+};
+
+export function icon(name, cls = '') {
+  return s('svg', { class: `icon ${cls}`.trim(), viewBox: '0 0 24 24', 'aria-hidden': 'true' },
+    s('path', { d: ICONS[name] || '' }));
+}
+
+const AVATAR_TONES = 6;
+export function avatar(name, size = '') {
+  const clean = String(name || '?').replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
+  const parts = clean.split(/\s+/).filter(Boolean);
+  const letters = ((parts[0] || '?')[0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+  let hash = 0;
+  for (const ch of String(name || '')) hash = (hash * 31 + ch.codePointAt(0)) >>> 0;
+  return h('span', { class: `avatar avatar-${hash % AVATAR_TONES} ${size ? 'avatar-' + size : ''}`.trim(), 'aria-hidden': 'true' }, letters);
+}
+
+// Плитка с цифрой: kpi('Начислено', '10 ₽', 'пояснение', {kind: 'accent', icon: 'trend'})
+export function kpi(label, value, note, { kind = '', icon: iconName = '', extra = null } = {}) {
+  return h('div', { class: `kpi ${kind ? 'kpi-' + kind : ''}`.trim() },
+    h('div', { class: 'kpi-top' },
+      h('span', { class: 'kpi-label' }, label),
+      iconName ? h('span', { class: 'kpi-icon' }, icon(iconName)) : null),
+    h('div', { class: 'kpi-value' }, value),
+    note ? h('div', { class: 'kpi-note' }, note) : null,
+    extra);
+}
+
 export function badge(text, kind = '') {
   return h('span', { class: `badge ${kind ? 'badge-' + kind : ''}` }, text);
 }
@@ -321,11 +369,15 @@ export function sortableTable({ columns, rows, initialSort, onRowClick, footer, 
       btn.addEventListener('click', () => {
         sortDir = sortKey === c.key ? -sortDir : (c.defaultDir || 1);
         sortKey = c.key;
-        head.querySelectorAll('.th-sort').forEach((b) => b.removeAttribute('data-dir'));
+        head.querySelectorAll('.th-sort').forEach((b) => { b.removeAttribute('data-dir'); b.parentElement.removeAttribute('aria-sort'); });
         btn.setAttribute('data-dir', sortDir > 0 ? 'asc' : 'desc');
+        th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
         renderBody();
       });
-      if (c.key === sortKey) btn.setAttribute('data-dir', sortDir > 0 ? 'asc' : 'desc');
+      if (c.key === sortKey) {
+        btn.setAttribute('data-dir', sortDir > 0 ? 'asc' : 'desc');
+        th.setAttribute('aria-sort', sortDir > 0 ? 'ascending' : 'descending');
+      }
       th.append(btn);
     } else {
       th.append(c.title);

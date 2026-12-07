@@ -1,5 +1,5 @@
 // Каркас: боковое меню, заголовок страницы с выбором месяца, переходы по #адресам.
-import { h, s, clear, api, AuthError, monthTitle, shiftMonth, toastError, loading, ROLE_TITLES } from './core.js';
+import { h, clear, api, AuthError, monthTitle, shiftMonth, toastError, loading, ROLE_TITLES, icon, avatar } from './core.js';
 import { renderLogin } from './login.js';
 import * as dashboard from './dashboard.js';
 import * as workers from './workers.js';
@@ -9,27 +9,14 @@ import * as catalog from './catalog.js';
 import * as payroll from './payroll.js';
 import * as broadcast from './broadcast.js';
 
-const ICONS = {
-  home: 'M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
-  people: 'M16 19v-1.5a3.5 3.5 0 0 0-3.5-3.5h-5A3.5 3.5 0 0 0 4 17.5V19M10 10.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M20 19v-1.5a3.5 3.5 0 0 0-2.5-3.35M15.5 3.65a3.5 3.5 0 0 1 0 6.7',
-  list: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
-  tag: 'M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01',
-  wallet: 'M3 7a2 2 0 0 1 2-2h13v4M3 7v11a2 2 0 0 0 2 2h15V9H5a2 2 0 0 1-2-2M16 14.5h.01',
-  send: 'M21 3 10 14M21 3l-7 18-4-7-7-4z',
-  logout: 'M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4',
-};
-
-export function icon(name) {
-  return s('svg', { class: 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' },
-    s('path', { d: ICONS[name] }));
-}
+export { icon };
 
 const NAV = [
   { path: '', title: 'Главная', icon: 'home' },
   { path: 'workers', title: 'Работники', icon: 'people' },
   { path: 'payroll', title: 'Зарплата', icon: 'wallet' },
   { path: 'entries', title: 'Журнал работ', icon: 'list' },
-  { path: 'catalog', title: 'Прайс и категории', icon: 'tag' },
+  { path: 'catalog', title: 'Категории и прайс', icon: 'tag' },
   { path: 'broadcast', title: 'Рассылка', icon: 'send' },
 ];
 
@@ -57,7 +44,7 @@ function resolve({ parts }) {
   if (parts[0] === 'workers' && parts[1]) return { page: workerPage, params: { id: parts[1] }, nav: 'workers' };
   if (parts[0] === 'workers') return { page: workers, nav: 'workers' };
   if (parts[0] === 'entries') return { page: entries, nav: 'entries' };
-  if (parts[0] === 'catalog') return { page: catalog, nav: 'catalog' };
+  if (parts[0] === 'catalog') return { page: catalog, params: { code: parts[1] ? decodeURIComponent(parts[1]) : null }, nav: 'catalog' };
   if (parts[0] === 'payroll') return { page: payroll, nav: 'payroll' };
   if (parts[0] === 'broadcast') return { page: broadcast, nav: 'broadcast' };
   return { page: dashboard, nav: '' };
@@ -73,26 +60,29 @@ function buildShell() {
 
   const monthLabel = h('span', { class: 'month-label' });
   const monthSwitch = h('div', { class: 'month-switch' },
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Предыдущий месяц', onClick: () => setMonth(shiftMonth(state.month, -1)) }, '‹'),
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Предыдущий месяц', onClick: () => setMonth(shiftMonth(state.month, -1)) }, icon('chevronLeft')),
     monthLabel,
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Следующий месяц', onClick: () => setMonth(shiftMonth(state.month, 1)) }, '›'));
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Следующий месяц', onClick: () => setMonth(shiftMonth(state.month, 1)) }, icon('chevronRight')));
   const thisMonthBtn = h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onClick: () => setMonth(currentMonth()) }, 'Текущий');
 
   const title = h('h1', { class: 'page-title' });
   const subtitle = h('div', { class: 'page-subtitle' });
   const actions = h('div', { class: 'page-actions' });
-  const content = h('div', { class: 'page-content' });
+  const content = h('div', { class: 'page-content', id: 'content', tabindex: '-1' });
 
-  const logout = h('button', { class: 'nav-link nav-logout', type: 'button', onClick: doLogout }, icon('logout'), h('span', null, 'Выйти'));
+  const logout = h('button', { class: 'icon-btn nav-logout', type: 'button', title: 'Выйти', 'aria-label': 'Выйти', onClick: doLogout }, icon('logout'));
 
   const root = h('div', { class: 'layout' },
+    h('a', { class: 'skip-link', href: '#content', onClick: (e) => { e.preventDefault(); content.focus(); } }, 'К содержимому'),
     h('aside', { class: 'sidebar' },
-      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, 'Ц'), h('span', null, 'Цех', h('small', null, 'панель управления'))),
-      h('nav', { class: 'nav' }, navLinks),
+      h('div', { class: 'brand' }, h('span', { class: 'brand-mark' }, 'Ц'), h('span', { class: 'brand-text' }, 'Цех', h('small', null, 'панель управления'))),
+      h('nav', { class: 'nav', 'aria-label': 'Разделы' }, h('div', { class: 'nav-caption' }, 'Меню'), navLinks),
       h('div', { class: 'sidebar-foot' },
         h('div', { class: 'me' },
-          h('div', { class: 'me-name' }, state.me.name),
-          h('div', { class: 'me-role' }, ROLE_TITLES[state.me.role] || '')),
+          avatar(state.me.name),
+          h('div', { class: 'me-text' },
+            h('div', { class: 'me-name' }, state.me.name),
+            h('div', { class: 'me-role' }, ROLE_TITLES[state.me.role] || ''))),
         logout)),
     h('main', { class: 'main' },
       h('header', { class: 'page-head' },
@@ -123,7 +113,11 @@ async function render({ keepScroll = false } = {}) {
   const token = ++renderToken;
   const scroll = window.scrollY;
 
-  shell.navLinks.forEach((a) => a.classList.toggle('active', a.dataset.nav === route.nav));
+  shell.navLinks.forEach((a) => {
+    const on = a.dataset.nav === route.nav;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
   const monthly = route.page.monthly !== false;
   shell.monthTools.hidden = !monthly;
   shell.monthLabel.textContent = monthTitle(state.month);
