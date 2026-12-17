@@ -241,6 +241,24 @@ async def init_db():
         for table in ('advances', 'penalties', 'work_log'):
             await conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS payroll_batch TEXT")
 
+        # Заполняем прайс только при создании категории, сохраняя правки администратора.
+        async with conn.transaction():
+            created = await conn.fetchval("""
+                INSERT INTO categories (code, name, emoji)
+                SELECT 'drilling', 'Дырко дел', '🛠️'
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM categories WHERE lower(name) IN ('дырко дел', 'дыркодел')
+                )
+                ON CONFLICT (code) DO NOTHING
+                RETURNING code
+            """)
+            if created:
+                await conn.execute("""
+                    INSERT INTO price_list (code, name, price, price_type, category_code)
+                    VALUES ('drill_cabinet', 'Шкаф', 50, 'unit', 'drilling'),
+                           ('drill_mezz', 'Антресоль', 20, 'unit', 'drilling')
+                """)
+
     await ensure_side_job_items()
 
 
@@ -594,6 +612,7 @@ async def get_price_list_for_worker(worker_id: int):
             FROM price_list pl
             JOIN worker_categories wc ON pl.category_code = wc.category_code
             WHERE wc.worker_id = $1 AND pl.is_active = TRUE
+              AND pl.code NOT IN ('drill_cabinet', 'drill_mezz')
             ORDER BY pl.category_code, (pl.price_type = 'custom'), pl.name
         """, worker_id)
         return [tuple(row) for row in rows]
@@ -659,7 +678,35 @@ async def add_work(worker_id: int, work_code: str, quantity: float, price: float
                 RETURNING id
             """, worker_id, work_code, quantity, price, total, work_date, comment or '')
             await _add_manager_share(conn, entry_id)
+            await conn.execute(_DRILLING_INSERT, entry_id)
     return total
+
+
+# Отдельные антресоли оплачиваются по 20 ₽. Манчестер с антресолью
+# и пеналы считаются одним шкафом. Коды сохраняются при переименовании.
+# Связь с исходной записью обеспечивает пересчёт и каскадное удаление.
+_DRILLING_INSERT = """
+    INSERT INTO work_log (worker_id, work_code, quantity, price_per_unit,
+                          total, work_date, comment, parent_id)
+    SELECT wc.worker_id, rate.code, wl.quantity, rate.price,
+           wl.quantity * rate.price, wl.work_date, 'Упаковка: ' || w.name, wl.id
+    FROM work_log wl
+    JOIN workers w ON w.telegram_id = wl.worker_id
+    JOIN price_list src ON src.code = wl.work_code
+    JOIN worker_categories wc ON wc.category_code = 'drilling'
+    JOIN price_list rate ON rate.category_code = wc.category_code
+        AND rate.code = CASE
+            WHEN src.code IN ('antresol2', 'antesol_4', 'antresol_6')
+                THEN 'drill_mezz'
+            WHEN src.code IN ('premium', 'penal_premium', 'u_prixoj6', 'u_aisha2',
+                              'aisha_6', 'aisha_4', 'u_prixoj4', 'sofia3', 'u_dior',
+                              'shkaf33', 'tehno 4', 'u_penalaisha', 'manchster8')
+                THEN 'drill_cabinet'
+        END
+    WHERE wl.id = $1 AND wl.parent_id IS NULL
+      AND src.category_code = 'uvakovka_shkafi'
+      AND src.price_type = 'unit' AND rate.is_active
+"""
 
 
 # ==================== ДОЛЯ УПРАВЛЯЮЩИХ ====================
@@ -805,7 +852,8 @@ async def backfill_manager_shares(year: int, month: int) -> dict:
         rows = await conn.fetch(_SHARE_INSERT + _SHARE_SELECT + """
               AND EXTRACT(YEAR FROM wl.work_date) = $1
               AND EXTRACT(MONTH FROM wl.work_date) = $2
-              AND NOT EXISTS (SELECT 1 FROM work_log ch WHERE ch.parent_id = wl.id)
+              AND NOT EXISTS (SELECT 1 FROM work_log ch WHERE ch.parent_id = wl.id
+                              AND ch.work_code = wl.work_code)
             RETURNING total
         """, year, month)
     return {'count': len(rows), 'total': float(sum(r['total'] for r in rows))}
@@ -818,6 +866,7 @@ async def get_manager_share_totals(year: int, month: int):
             SELECT w.name, SUM(wl.total) AS total
             FROM work_log wl JOIN workers w ON wl.worker_id = w.telegram_id
             WHERE wl.parent_id IS NOT NULL
+              AND wl.work_code NOT IN ('drill_cabinet', 'drill_mezz')
               AND EXTRACT(YEAR FROM wl.work_date) = $1
               AND EXTRACT(MONTH FROM wl.work_date) = $2
             GROUP BY w.name
@@ -830,7 +879,7 @@ async def delete_last_entry(worker_id: int):
     async with pool.acquire() as conn:
         await conn.execute("""
             DELETE FROM work_log WHERE id = (
-                SELECT id FROM work_log WHERE worker_id = $1
+                SELECT id FROM work_log WHERE worker_id = $1 AND parent_id IS NULL
                 ORDER BY created_at DESC LIMIT 1
             )
         """, worker_id)

@@ -346,7 +346,7 @@ async def _editable_entry(entry_id: int) -> dict:
     if not entry:
         raise ApiError('Запись не найдена', 404)
     if entry['parent_id'] is not None:
-        raise ApiError('Это доля управляющего — она меняется вместе с записью работника')
+        raise ApiError('Автоматическое начисление меняется вместе с записью работника')
     return entry
 
 

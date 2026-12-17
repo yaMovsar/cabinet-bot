@@ -43,7 +43,7 @@ export async function render(ctx) {
   draw();
   return h('div', null,
     h('div', { class: 'toolbar' }, workerSel, catSel, search,
-      h('label', { class: 'check' }, sharesToggle, 'Скрыть доли управляющих')),
+      h('label', { class: 'check' }, sharesToggle, 'Скрыть автоматические начисления')),
     h('section', { class: 'card card-flush' }, box));
 }
 
@@ -67,7 +67,7 @@ export function entriesTable(rows, { showWorker = false, onChange }) {
       key: 'work', title: 'Работа', sort: (e) => e.work_name.toLowerCase(),
       render: (e) => h('div', { class: 'cell-work' },
         h('div', null, h('span', { class: 'cat-emoji', title: e.category_name }, e.category_emoji), ' ', e.work_name,
-          e.parent_id !== null ? badge('доля', 'share') : null),
+          e.parent_id !== null ? badge('авто', 'share') : null),
         e.comment ? h('div', { class: 'cell-sub' }, e.comment) : null),
     },
     {
@@ -98,7 +98,7 @@ export function entriesTable(rows, { showWorker = false, onChange }) {
           class: 'icon-btn icon-btn-danger', type: 'button', 'aria-label': 'Удалить запись', title: 'Удалить запись',
           onClick: () => confirmDialog({
             title: 'Удалить запись?',
-            message: `${e.worker_name}: ${e.work_name}, ${qty(e.quantity, e.price_type)} на ${money(e.total)} (${dateWithDay(e.work_date)}). Доля управляющего с этой записи тоже удалится.`,
+            message: `${e.worker_name}: ${e.work_name}, ${qty(e.quantity, e.price_type)} на ${money(e.total)} (${dateWithDay(e.work_date)}). Связанные начисления тоже удалятся.`,
             onConfirm: async () => {
               await api('DELETE', `/api/entries/${e.id}`);
               toast('Запись удалена');
@@ -151,7 +151,7 @@ export function addEntryDialog({ month, catalog, workerId, onDone }) {
     } else {
       for (const c of cats) {
         workSel.append(h('optgroup', { label: `${c.emoji} ${c.name}` },
-          catalog.works.filter((w) => w.category_code === c.code).map((w) =>
+          catalog.works.filter((w) => w.category_code === c.code && !['drill_cabinet', 'drill_mezz'].includes(w.code)).map((w) =>
             h('option', { value: w.code }, w.price_type === 'custom' ? `${w.name} (сумма)` : `${w.name} — ${money(w.price)}/${UNITS[w.price_type]}`))));
       }
     }

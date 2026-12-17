@@ -797,7 +797,7 @@ async def admin_entry_chosen(callback: types.CallbackQuery, state: FSMContext):
         # доля управляющего — правится только через запись работника
         if comment:
             details += f"🔗 {comment}\n"
-        footer = ("\n\n🔗 Доля управляющего — начислена автоматически.\n"
+        footer = ("\n\n🔗 Автоматическое начисление.\n"
                   "Меняется и удаляется вместе с записью работника.")
     else:
         buttons += [
